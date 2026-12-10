@@ -1,0 +1,1041 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Жестов Преводач - България</title>
+    <!-- MediaPipe Hands директно в браузъра, за да разпознава знаци веднага и без сървър -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+    <style>
+        :root {
+            --bg-dark: #071326;
+            --bg-card: #0e2240;
+            --bg-hover: #16335e;
+            --accent: #38bdf8;
+            --accent-green: #22c55e;
+            --text-main: #f1f5f9;
+            --text-muted: #94a3b8;
+            --border-color: #1e3a66;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        header {
+            background-color: var(--bg-card);
+            border-bottom: 1px solid var(--border-color);
+            padding: 15px 40px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .logo {
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: var(--accent);
+            letter-spacing: 0.5px;
+        }
+
+        nav {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .nav-btn {
+            background: transparent;
+            border: 1px solid transparent;
+            color: var(--text-muted);
+            padding: 8px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.95rem;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+
+        .nav-btn:hover {
+            color: var(--text-main);
+            background-color: var(--bg-hover);
+        }
+
+        .nav-btn.active {
+            color: var(--accent);
+            background-color: rgba(56, 189, 248, 0.12);
+            border-color: var(--accent);
+        }
+
+        .lang-switcher {
+            display: flex;
+            background-color: var(--bg-dark);
+            padding: 4px;
+            border-radius: 10px;
+            border: 1px solid var(--border-color);
+        }
+
+        .lang-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            padding: 8px 14px;
+            border-radius: 7px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.85rem;
+            transition: 0.25s;
+        }
+
+        .lang-btn.active {
+            background-color: var(--accent);
+            color: #071326;
+        }
+
+        main {
+            max-width: 1360px;
+            width: 100%;
+            margin: 28px auto;
+            padding: 0 20px;
+            flex: 1;
+        }
+
+        .section {
+            display: none;
+        }
+
+        .section.active {
+            display: block;
+            animation: fadeIn 0.25s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .translator-grid {
+            display: grid;
+            grid-template-columns: 1.3fr 1fr;
+            gap: 24px;
+        }
+
+        @media (max-width: 900px) {
+            .translator-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .card {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 14px;
+            padding: 20px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 14px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border-color);
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .card-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--accent);
+        }
+
+        .camera-container {
+            width: 100%;
+            border-radius: 10px;
+            overflow: hidden;
+            background-color: #040b17;
+            border: 2px solid var(--border-color);
+            aspect-ratio: 4 / 3;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .camera-container img,
+        .camera-container canvas {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .camera-container canvas {
+            display: none;
+        }
+
+        .camera-mode-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 12px;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .small-btn {
+            background-color: var(--bg-dark);
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            padding: 7px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            font-weight: 600;
+            transition: 0.2s;
+        }
+
+        .small-btn:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        .sentence-box {
+            background-color: var(--bg-dark);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            min-height: 220px;
+            padding: 20px;
+            font-size: 1.65rem;
+            line-height: 1.5;
+            color: #ffffff;
+            word-wrap: break-word;
+            margin-bottom: 15px;
+        }
+
+        .cursor {
+            display: inline-block;
+            width: 3px;
+            height: 26px;
+            background-color: var(--accent);
+            animation: blink 1s infinite;
+            vertical-align: middle;
+        }
+
+        @keyframes blink {
+            50% { opacity: 0; }
+        }
+
+        .status-badge {
+            font-size: 0.85rem;
+            background-color: var(--bg-dark);
+            padding: 5px 12px;
+            border-radius: 20px;
+            border: 1px solid var(--border-color);
+            color: var(--accent);
+        }
+
+        .status-badge.matched {
+            border-color: var(--accent-green);
+            color: #86efac;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .action-btn {
+            flex: 1;
+            padding: 12px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            background-color: var(--bg-hover);
+            color: var(--text-main);
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        .action-btn:hover {
+            border-color: var(--accent);
+            background-color: #1d4278;
+        }
+
+        .action-btn.danger:hover {
+            border-color: #f87171;
+            background-color: #451a24;
+            color: #fca5a5;
+        }
+
+        /* Дактилна азбука */
+        .alphabet-layout {
+            display: grid;
+            grid-template-columns: 1fr 380px;
+            gap: 24px;
+            align-items: start;
+        }
+
+        @media (max-width: 1024px) {
+            .alphabet-layout {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .alphabet-info {
+            margin-bottom: 18px;
+            color: var(--text-muted);
+            line-height: 1.6;
+        }
+
+        .alphabet-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+            gap: 15px;
+        }
+
+        .letter-card {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 14px;
+            text-align: center;
+            transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+            cursor: pointer;
+        }
+
+        .letter-card:hover,
+        .letter-card.selected {
+            transform: translateY(-3px);
+            border-color: var(--accent);
+            box-shadow: 0 6px 18px rgba(56, 189, 248, 0.16);
+        }
+
+        .hand-illustration {
+            width: 124px;
+            height: 132px;
+            margin: 0 auto 10px auto;
+            background: radial-gradient(circle at center, #143059 0%, #071326 100%);
+            border-radius: 10px;
+            border: 1px solid #1e3a66;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .hand-illustration svg {
+            width: 100%;
+            height: 100%;
+        }
+
+        .letter-char {
+            font-size: 1.55rem;
+            font-weight: 800;
+            color: var(--accent);
+            margin-bottom: 4px;
+        }
+
+        .simple-step {
+            display: inline-block;
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: #e0f2fe;
+            background-color: rgba(56, 189, 248, 0.14);
+            border: 1px solid rgba(56, 189, 248, 0.35);
+            border-radius: 6px;
+            padding: 3px 8px;
+            margin-bottom: 6px;
+        }
+
+        .letter-desc {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            line-height: 1.35;
+        }
+
+        .practice-panel {
+            position: sticky;
+            top: 20px;
+        }
+
+        .practice-preview {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            background-color: var(--bg-dark);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 12px;
+            margin-bottom: 14px;
+        }
+
+        .practice-preview-svg {
+            width: 92px;
+            height: 98px;
+            flex-shrink: 0;
+            background-color: #091830;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+        }
+
+        .practice-details h4 {
+            color: var(--accent);
+            font-size: 1.2rem;
+            margin-bottom: 4px;
+        }
+
+        .practice-details .step-big {
+            color: #f8fafc;
+            font-size: 0.92rem;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .practice-details p {
+            color: var(--text-muted);
+            font-size: 0.82rem;
+            line-height: 1.35;
+        }
+
+        .practice-cam-box {
+            width: 100%;
+            aspect-ratio: 4 / 3;
+            background-color: #040b17;
+            border: 2px solid var(--border-color);
+            border-radius: 10px;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .practice-cam-box img,
+        .practice-cam-box canvas {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .practice-cam-box canvas {
+            display: none;
+        }
+
+        .practice-hint {
+            margin-top: 10px;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            text-align: center;
+        }
+
+        .info-block {
+            line-height: 1.7;
+            color: var(--text-main);
+            margin-bottom: 20px;
+        }
+
+        .info-block h3 {
+            color: var(--accent);
+            margin-bottom: 8px;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="logo">Жестов Преводач БГ</div>
+
+        <nav>
+            <button class="nav-btn active" onclick="switchTab('translator', this)">Камера и Превод</button>
+            <button class="nav-btn" onclick="switchTab('alphabet', this)">Дактилна Азбука</button>
+            <button class="nav-btn" onclick="switchTab('about', this)">За Българските Жестове</button>
+        </nav>
+
+        <div class="lang-switcher">
+            <button class="lang-btn active" id="btn-BGE" onclick="changeLanguage('BGE')">Български жестов (БЖЕ)</button>
+            <button class="lang-btn" id="btn-KJR" onclick="changeLanguage('KJR')">Калкираща реч (КЖР)</button>
+        </div>
+    </header>
+
+    <main>
+        <!-- Скрито видео за улавяне от камерата при браузър разпознаване -->
+        <video id="hidden-webcam" autoplay playsinline muted style="display:none;"></video>
+
+        <!-- 1. КАМЕРА И ПРЕВОД -->
+        <section id="translator" class="section active">
+            <div class="translator-grid">
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">Камера на живо</span>
+                        <span class="status-badge" id="active-lang-label">Режим: Български жестов език</span>
+                    </div>
+                    <div class="camera-container">
+                        <img id="main-python-feed" src="/video_feed" alt="Видео поток от камерата" onerror="startBrowserRecognition()">
+                        <canvas id="main-browser-canvas" width="640" height="480"></canvas>
+                    </div>
+                    <div class="camera-mode-bar">
+                        <span class="status-badge" id="cam-source-badge">Източник: Python сървър</span>
+                        <button class="small-btn" onclick="startBrowserRecognition()">Активирай разпознаване в браузъра</button>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title">Разпознато изречение</span>
+                        <span class="status-badge" id="live-letter">Засечен знак: -</span>
+                    </div>
+
+                    <div class="sentence-box" id="sentence-display">
+                        <span id="sentence-text"></span><span class="cursor"></span>
+                    </div>
+
+                    <div class="controls">
+                        <button class="action-btn" onclick="modifySentence('space')">Интервал (Space)</button>
+                        <button class="action-btn" onclick="modifySentence('backspace')">Изтрий буква</button>
+                        <button class="action-btn danger" onclick="modifySentence('clear')">Изчисти всичко</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. ДАКТИЛНА АЗБУКА -->
+        <section id="alphabet" class="section">
+            <div class="alphabet-layout">
+                <div class="card">
+                    <div class="card-header">
+                        <span class="card-title" id="alphabet-title">Българска дактилна азбука (БЖЕ - Едноръчна)</span>
+                    </div>
+                    <p class="alphabet-info" id="alphabet-subtitle">
+                        Всяка картинка показва ръката с ясен контур на пръстите и кратко правило какво да направиш. Кликни върху знак, за да го упражниш пред камерата вдясно.
+                    </p>
+                    <div class="alphabet-grid" id="alphabet-container"></div>
+                </div>
+
+                <div class="card practice-panel">
+                    <div class="card-header">
+                        <span class="card-title">Огледало за упражнение</span>
+                        <span class="status-badge" id="practice-detected">Засечено: -</span>
+                    </div>
+
+                    <div class="practice-preview">
+                        <div class="practice-preview-svg" id="selected-hand-svg"></div>
+                        <div class="practice-details">
+                            <h4 id="selected-char-title">Знак: "А"</h4>
+                            <div class="step-big" id="selected-char-step">Свит юмрук</div>
+                            <p id="selected-char-desc">Затвори всички пръсти в юмрук с палец отстрани.</p>
+                        </div>
+                    </div>
+
+                    <div class="practice-cam-box">
+                        <img id="practice-python-feed" src="/video_feed" alt="Камера за упражнение" onerror="startBrowserRecognition()">
+                        <canvas id="practice-browser-canvas" width="640" height="480"></canvas>
+                    </div>
+                    <p class="practice-hint">Задръж знака за 1 секунда пред камерата и буквата ще се добави към изречението.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. ЗА БЪЛГАРСКИТЕ ЖЕСТОВЕ -->
+        <section id="about" class="section">
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">Видове жестова комуникация в България</span>
+                </div>
+                <div class="info-block">
+                    <h3>1. Български жестов език (БЖЕ)</h3>
+                    <p>Официално признат самостоятелен език (със Закона за българския жестов език от 2021 г.). Той има собствена граматика, пространствен словоред и използва едноръчна дактилна азбука (30 букви) за изписване на имена и специфични думи.</p>
+                </div>
+                <div class="info-block">
+                    <h3>2. Калкираща жестова реч (КЖР)</h3>
+                    <p>Използва същите жестове, но ги подрежда точно по граматиката и словореда на говоримия български език. Често се използва в училищата и при симултанен превод от телевизията, като комбинира цели думи с активно дактилиране на предлози и окончания.</p>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        function createHandSVG(pose) {
+            const fingers = pose.fingers || ['down', 'down', 'down', 'down', 'down'];
+            const orientation = pose.orientation || 'up';
+            const motion = pose.motion || '';
+
+            const skinBright = "#f7cba8";
+            const skinMid = "#e5a97e";
+            const skinDark = "#b87a52";
+            const outline = "#4a2912";
+            const activeGlow = "#38bdf8";
+
+            const transformAttr = orientation === 'down'
+                ? 'transform="translate(124, 134) rotate(180)"'
+                : (orientation === 'side' ? 'transform="translate(116, 12) rotate(65)"' : '');
+
+            const fingerSpecs = [
+                { x: 35, baseTop: 58, width: 11.5, upTop: 15, halfTop: 35 },
+                { x: 48.5, baseTop: 55, width: 11.5, upTop: 9, halfTop: 32 },
+                { x: 62, baseTop: 57, width: 11, upTop: 14, halfTop: 35 },
+                { x: 74.5, baseTop: 62, width: 10, upTop: 23, halfTop: 41 }
+            ];
+
+            let fingersMarkup = '';
+
+            fingerSpecs.forEach((spec, idx) => {
+                const state = fingers[idx + 1];
+                if (state === 'up') {
+                    const h = spec.baseTop - spec.upTop + 9;
+                    fingersMarkup += `
+                        <rect x="${spec.x}" y="${spec.upTop}" width="${spec.width}" height="${h}" rx="${spec.width / 2}"
+                              fill="${skinBright}" stroke="${outline}" stroke-width="1.8"/>
+                        <circle cx="${spec.x + spec.width / 2}" cy="${spec.upTop + 5}" r="2.2" fill="${activeGlow}"/>
+                        <line x1="${spec.x + 2.5}" y1="${spec.upTop + 15}" x2="${spec.x + spec.width - 2.5}" y2="${spec.upTop + 15}"
+                              stroke="${skinDark}" stroke-width="1.3"/>
+                    `;
+                } else if (state === 'cross') {
+                    const h = spec.baseTop - spec.upTop + 9;
+                    fingersMarkup += `
+                        <g transform="rotate(-16 ${spec.x + 5} ${spec.baseTop})">
+                            <rect x="${spec.x - 3}" y="${spec.upTop}" width="${spec.width}" height="${h}" rx="${spec.width / 2}"
+                                  fill="${skinBright}" stroke="${activeGlow}" stroke-width="2"/>
+                        </g>
+                    `;
+                } else if (state === 'half') {
+                    const h = spec.baseTop - spec.halfTop + 9;
+                    fingersMarkup += `
+                        <rect x="${spec.x}" y="${spec.halfTop}" width="${spec.width}" height="${h}" rx="5.5"
+                              fill="${skinMid}" stroke="${outline}" stroke-width="1.8"/>
+                        <path d="M ${spec.x + 2} ${spec.halfTop + 8} Q ${spec.x + spec.width/2} ${spec.halfTop + 13} ${spec.x + spec.width - 2} ${spec.halfTop + 8}"
+                              fill="none" stroke="${outline}" stroke-width="1.5"/>
+                    `;
+                } else {
+                    fingersMarkup += `
+                        <rect x="${spec.x}" y="${spec.baseTop - 2}" width="${spec.width}" height="16" rx="5"
+                              fill="${skinDark}" stroke="${outline}" stroke-width="1.6"/>
+                    `;
+                }
+            });
+
+            const thumbState = fingers[0];
+            let thumbMarkup = '';
+            if (thumbState === 'up') {
+                thumbMarkup = `
+                    <rect x="19" y="33" width="12.5" height="39" rx="6" transform="rotate(-12 25 65)"
+                          fill="${skinBright}" stroke="${outline}" stroke-width="1.8"/>
+                    <circle cx="23" cy="38" r="2.2" fill="${activeGlow}"/>
+                `;
+            } else if (thumbState === 'out') {
+                thumbMarkup = `
+                    <rect x="10" y="53" width="12.5" height="35" rx="6" transform="rotate(-48 23 78)"
+                          fill="${skinBright}" stroke="${outline}" stroke-width="1.8"/>
+                    <circle cx="15" cy="58" r="2.2" fill="${activeGlow}"/>
+                `;
+            } else if (thumbState === 'half') {
+                thumbMarkup = `
+                    <path d="M 27 84 Q 14 60 37 44" fill="none" stroke="${outline}" stroke-width="10.5" stroke-linecap="round"/>
+                    <path d="M 27 84 Q 14 60 37 44" fill="none" stroke="${skinBright}" stroke-width="7.2" stroke-linecap="round"/>
+                `;
+            } else {
+                thumbMarkup = `
+                    <rect x="28" y="67" width="33" height="12" rx="6" transform="rotate(-10 35 72)"
+                          fill="${skinMid}" stroke="${outline}" stroke-width="1.7"/>
+                `;
+            }
+
+            let motionMarkup = '';
+            if (motion === 'wave') {
+                motionMarkup = `
+                    <path d="M 16 20 Q 28 11 40 20" fill="none" stroke="#38bdf8" stroke-width="2.4" stroke-linecap="round"/>
+                    <polygon points="40,20 34,17 36,24" fill="#38bdf8"/>
+                `;
+            } else if (motion === 'down') {
+                motionMarkup = `
+                    <line x1="100" y1="42" x2="100" y2="76" stroke="#38bdf8" stroke-width="2.4" stroke-linecap="round"/>
+                    <polygon points="100,81 95,73 105,73" fill="#38bdf8"/>
+                `;
+            } else if (motion === 'circle') {
+                motionMarkup = `
+                    <path d="M 90 32 A 13 13 0 1 1 83 52" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round"/>
+                    <polygon points="83,52 81,45 88,48" fill="#38bdf8"/>
+                `;
+            }
+
+            return `
+                <svg viewBox="0 0 124 134" xmlns="http://www.w3.org/2000/svg">
+                    <g ${transformAttr}>
+                        <rect x="43" y="96" width="34" height="29" rx="6" fill="${skinDark}" stroke="${outline}" stroke-width="1.6"/>
+                        ${fingersMarkup}
+                        <rect x="31" y="56" width="56" height="46" rx="15" fill="${skinMid}" stroke="${outline}" stroke-width="1.8"/>
+                        <path d="M 41 74 Q 57 70 75 77" fill="none" stroke="${skinDark}" stroke-width="1.4" stroke-linecap="round"/>
+                        <path d="M 44 85 Q 58 82 71 88" fill="none" stroke="${skinDark}" stroke-width="1.3" stroke-linecap="round"/>
+                        ${thumbMarkup}
+                    </g>
+                    ${motionMarkup}
+                </svg>
+            `;
+        }
+
+        const alphabets = {
+            "BGE": [
+                { char: "А", step: "Свит юмрук", desc: "Затвори всички пръсти в юмрук с палец отстрани.", pose: { fingers: ['up', 'down', 'down', 'down', 'down'] } },
+                { char: "Б", step: "Показалец нагоре", desc: "Вдигни само показалеца, останалите пръсти са свити.", pose: { fingers: ['out', 'up', 'down', 'down', 'down'] } },
+                { char: "В", step: "4 пръста нагоре", desc: "Изпъни 4-те пръста нагоре, палецът е прибран.", pose: { fingers: ['down', 'up', 'up', 'up', 'up'] } },
+                { char: "Г", step: "Прав ъгъл (Г)", desc: "Показалецът сочи настрани, палецът нагоре като буква Г.", pose: { fingers: ['out', 'up', 'down', 'down', 'down'], orientation: 'side' } },
+                { char: "Д", step: "2 пръста нагоре", desc: "Вдигни показалеца и средния пръст нагоре.", pose: { fingers: ['down', 'up', 'up', 'down', 'down'] } },
+                { char: "Е", step: "Полусвити пръсти", desc: "Свий леко всички пръсти към средата.", pose: { fingers: ['half', 'half', 'half', 'half', 'half'] } },
+                { char: "Ж", step: "Разперени и свити", desc: "Разпери леко пръстите напред.", pose: { fingers: ['out', 'half', 'half', 'half', 'half'] } },
+                { char: "З", step: "Показалец с движение", desc: "Показалецът е нагоре с леко движение настрани.", pose: { fingers: ['down', 'up', 'down', 'down', 'down'], motion: 'wave' } },
+                { char: "И", step: "V-знак нагоре", desc: "Показалец и среден пръст вдигнати нагоре.", pose: { fingers: ['down', 'up', 'up', 'down', 'down'] } },
+                { char: "Й", step: "V-знак с движение", desc: "Като буква И с леко движение на китката.", pose: { fingers: ['down', 'up', 'up', 'down', 'down'], motion: 'wave' } },
+                { char: "К", step: "Показалец + палец", desc: "Показалецът е нагоре, палецът е до средния пръст.", pose: { fingers: ['up', 'up', 'half', 'down', 'down'] } },
+                { char: "Л", step: "2 пръста надолу", desc: "Обърни ръката надолу с вдигнати показалец и среден.", pose: { fingers: ['down', 'up', 'up', 'down', 'down'], orientation: 'down' } },
+                { char: "М", step: "3 пръста надолу", desc: "Три пръста сочат надолу, кутрето е свито.", pose: { fingers: ['down', 'up', 'up', 'up', 'down'], orientation: 'down' } },
+                { char: "Н", step: "Показалец + безименен", desc: "Вдигни показалеца и безименния, средният е свит.", pose: { fingers: ['down', 'up', 'down', 'up', 'down'] } },
+                { char: "О", step: "Кръг с палец и показалец", desc: "Допри върховете на палеца и показалеца в кръгче.", pose: { fingers: ['half', 'half', 'up', 'up', 'up'] } },
+                { char: "П", step: "2 пръста надолу", desc: "Показалец и среден пръст сочат надолу успоредно.", pose: { fingers: ['down', 'up', 'up', 'down', 'down'], orientation: 'down' } },
+                { char: "Р", step: "Кръстосани пръсти", desc: "Кръстосай средния пръст върху показалеца.", pose: { fingers: ['down', 'up', 'cross', 'down', 'down'] } },
+                { char: "С", step: "Дъга като буква С", desc: "Извий дланта и пръстите като полукръг.", pose: { fingers: ['out', 'half', 'half', 'half', 'half'] } },
+                { char: "Т", step: "3 пръста надолу + палец", desc: "Три пръста надолу с изнесен палец.", pose: { fingers: ['out', 'up', 'up', 'up', 'down'], orientation: 'down' } },
+                { char: "У", step: "Палец + кутре", desc: "Изпъни само палеца и кутрето.", pose: { fingers: ['out', 'down', 'down', 'down', 'up'] } },
+                { char: "Ф", step: "Кръгче + 3 пръста", desc: "Палец и показалец правят кръг, другите са нагоре.", pose: { fingers: ['half', 'half', 'up', 'up', 'up'] } },
+                { char: "Х", step: "Показалец като кукичка", desc: "Свий само показалеца наполовина.", pose: { fingers: ['down', 'half', 'down', 'down', 'down'] } },
+                { char: "Ц", step: "2 пръста надолу + движение", desc: "Събрани пръсти надолу с леко движение.", pose: { fingers: ['down', 'up', 'up', 'down', 'down'], orientation: 'down', motion: 'down' } },
+                { char: "Ч", step: "Чашка с 3 пръста", desc: "Палец, показалец и среден образуват чашка.", pose: { fingers: ['half', 'half', 'half', 'down', 'down'] } },
+                { char: "Ш", step: "Отворена ръка нагоре", desc: "Всички пръсти са изпънати и леко разперени.", pose: { fingers: ['out', 'up', 'up', 'up', 'up'] } },
+                { char: "Щ", step: "Отворена ръка + надолу", desc: "Като Ш с леко движение надолу.", pose: { fingers: ['out', 'up', 'up', 'up', 'up'], motion: 'down' } },
+                { char: "Ъ", step: "Палец нагоре", desc: "Вдигни палеца нагоре при свит юмрук.", pose: { fingers: ['up', 'down', 'down', 'down', 'down'] } },
+                { char: "Ь", step: "Показалец с кръгче", desc: "Показалецът прави малко кръгово движение.", pose: { fingers: ['down', 'up', 'down', 'down', 'down'], motion: 'circle' } },
+                { char: "Ю", step: "Кутре нагоре + кръг", desc: "Вдигни кутрето, останалите са полусвити.", pose: { fingers: ['half', 'half', 'half', 'half', 'up'] } },
+                { char: "Я", step: "Кръстосани + палец", desc: "Кръстосани показалец и среден с изнесен палец.", pose: { fingers: ['out', 'up', 'cross', 'down', 'down'] } }
+            ],
+            "KJR": [
+                { char: "А - Я", step: "Дактил за окончания", desc: "Използва се едноръчната азбука за имена и окончания.", pose: { fingers: ['down', 'up', 'up', 'down', 'down'] } },
+                { char: "ЗДРАВЕЙ", step: "Отворена длан напред", desc: "Покажи отворена длан с 5 пръста пред камерата.", pose: { fingers: ['out', 'up', 'up', 'up', 'up'], motion: 'wave' } },
+                { char: "ДА", step: "Юмрук надолу", desc: "Свит юмрук с леко движение надолу.", pose: { fingers: ['down', 'down', 'down', 'down', 'down'], motion: 'down' } },
+                { char: "НЕ", step: "Показалец наляво-надясно", desc: "Показалецът се движи леко настрани.", pose: { fingers: ['down', 'up', 'down', 'down', 'down'], motion: 'wave' } },
+                { char: "БЛАГОДАРЯ", step: "Длан към камерата", desc: "Отворена длан с движение напред/надолу.", pose: { fingers: ['out', 'up', 'up', 'up', 'up'], motion: 'down' } },
+                { char: "МОЛЯ", step: "Кръг с отворена длан", desc: "Кръгово движение с дланта пред тялото.", pose: { fingers: ['out', 'up', 'up', 'up', 'up'], motion: 'circle' } }
+            ]
+        };
+
+        let currentLangMode = "BGE";
+        let localSentence = "";
+        let browserRecognitionActive = false;
+        let selectedTargetChar = "А";
+        let jsLastLetter = "";
+        let jsLetterStartTime = 0;
+
+        function switchTab(tabId, btnElement) {
+            document.querySelectorAll('.section').forEach(sec => sec.classList.remove('active'));
+            document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active'));
+            document.getElementById(tabId).classList.add('active');
+            btnElement.classList.add('active');
+        }
+
+        function selectLetterCard(item, cardElement) {
+            document.querySelectorAll('.letter-card').forEach(c => c.classList.remove('selected'));
+            if (cardElement) cardElement.classList.add('selected');
+
+            selectedTargetChar = item.char.trim();
+            document.getElementById('selected-hand-svg').innerHTML = createHandSVG(item.pose);
+            document.getElementById('selected-char-title').innerText = `Знак: "${item.char}"`;
+            document.getElementById('selected-char-step').innerText = item.step;
+            document.getElementById('selected-char-desc').innerText = item.desc;
+        }
+
+        function changeLanguage(mode) {
+            currentLangMode = mode;
+            localSentence = "";
+            document.getElementById('sentence-text').innerText = "";
+
+            fetch('/switch_language', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ mode: mode })
+            }).catch(() => {});
+
+            document.querySelectorAll('.lang-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById('btn-' + mode).classList.add('active');
+
+            const label = mode === 'BGE' ? 'Режим: Български жестов език' : 'Режим: Калкираща жестова реч';
+            document.getElementById('active-lang-label').innerText = label;
+            document.getElementById('alphabet-title').innerText = mode === 'BGE'
+                ? 'Българска дактилна азбука (БЖЕ - Едноръчна)'
+                : 'Калкираща жестова реч - Основни знаци и дактил';
+
+            renderAlphabet(mode);
+        }
+
+        function renderAlphabet(mode) {
+            const container = document.getElementById('alphabet-container');
+            container.innerHTML = '';
+
+            alphabets[mode].forEach((item, index) => {
+                const card = document.createElement('div');
+                card.className = 'letter-card' + (index === 0 ? ' selected' : '');
+                card.innerHTML = `
+                    <div class="hand-illustration">${createHandSVG(item.pose)}</div>
+                    <div class="letter-char">${item.char}</div>
+                    <div class="simple-step">${item.step}</div>
+                    <div class="letter-desc">${item.desc}</div>
+                `;
+                card.onclick = () => selectLetterCard(item, card);
+                container.appendChild(card);
+
+                if (index === 0) {
+                    selectLetterCard(item, card);
+                }
+            });
+        }
+
+        function modifySentence(action) {
+            if (browserRecognitionActive) {
+                if (action === 'space') localSentence += " ";
+                else if (action === 'backspace') localSentence = localSentence.slice(0, -1);
+                else if (action === 'clear') localSentence = "";
+                document.getElementById('sentence-text').innerText = localSentence;
+                return;
+            }
+
+            fetch('/update_sentence', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: action })
+            })
+            .then(res => res.json())
+            .then(data => {
+                localSentence = data.sentence;
+                document.getElementById('sentence-text').innerText = data.sentence;
+            })
+            .catch(() => {});
+        }
+
+        function updateDetectionBadges(detectedRaw) {
+            const detected = (detectedRaw || '').trim();
+            document.getElementById('live-letter').innerText =
+                detected ? `Засечен знак: ${detected}` : 'Засечен знак: -';
+
+            const pracBadge = document.getElementById('practice-detected');
+            if (detected) {
+                pracBadge.innerText = `Засечено: ${detected}`;
+                if (detected === selectedTargetChar) {
+                    pracBadge.classList.add('matched');
+                } else {
+                    pracBadge.classList.remove('matched');
+                }
+            } else {
+                pracBadge.innerText = 'Засечено: -';
+                pracBadge.classList.remove('matched');
+            }
+        }
+
+        // Разпознаване на жестове директно в JavaScript (ако HTML се отвори директно или Python сървърът не е пуснат)
+        function recognizeLandmarksJS(lm, mode) {
+            const dist2D = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+            const wrist = lm[0];
+            const thumbTip = lm[4];
+            const indexPip = lm[6], indexDip = lm[7], indexTip = lm[8];
+            const middleMcp = lm[9], middlePip = lm[10], middleTip = lm[12];
+            const ringPip = lm[14], ringTip = lm[16];
+            const pinkyPip = lm[18], pinkyTip = lm[20];
+
+            const palmSize = Math.max(dist2D(wrist, middleMcp), 0.05);
+
+            const indexUp = (indexTip.y < indexPip.y - 0.015) && (dist2D(wrist, indexTip) > dist2D(wrist, indexPip));
+            const middleUp = (middleTip.y < middlePip.y - 0.015) && (dist2D(wrist, middleTip) > dist2D(wrist, middlePip));
+            const ringUp = (ringTip.y < ringPip.y - 0.015) && (dist2D(wrist, ringTip) > dist2D(wrist, ringPip));
+            const pinkyUp = (pinkyTip.y < pinkyPip.y - 0.015) && (dist2D(wrist, pinkyTip) > dist2D(wrist, pinkyPip));
+
+            const indexHook = (indexTip.y > indexDip.y) && (dist2D(wrist, indexPip) > palmSize * 0.72);
+            const thumbExtended = dist2D(thumbTip, middleMcp) > palmSize * 0.70;
+            const thumbIndexDist = dist2D(thumbTip, indexTip) / palmSize;
+            const thumbMiddleDist = dist2D(thumbTip, middleTip) / palmSize;
+
+            const crossedFingers = (
+                indexUp && middleUp && !ringUp && !pinkyUp &&
+                Math.abs(middleTip.x - indexTip.x) < palmSize * 0.25 &&
+                dist2D(middleTip, indexDip) < palmSize * 0.35
+            );
+
+            if (thumbIndexDist < 0.35) {
+                if (pinkyUp && !middleUp && !ringUp) return "Ю";
+                if (middleUp && ringUp && pinkyUp) return "Ф";
+                return "О";
+            }
+            if (thumbExtended && pinkyUp && !indexUp && !middleUp && !ringUp) return "У";
+            if (indexUp && middleUp && !ringUp && !pinkyUp && thumbMiddleDist < 0.42) return "К";
+            if (crossedFingers) return thumbExtended ? "Я" : "Р";
+            if (indexUp && middleUp && notBool(ringUp) && notBool(pinkyUp)) return "И";
+            if (indexUp && !middleUp && ringUp && !pinkyUp) return "Н";
+            if (indexUp && middleUp && ringUp && !pinkyUp) return thumbExtended ? "Т" : "М";
+            if (indexUp && !middleUp && !ringUp && !pinkyUp && thumbExtended) return "Г";
+            if (indexUp && !middleUp && !ringUp && !pinkyUp && !thumbExtended) return "Б";
+            if (indexHook && !middleUp && !ringUp && !pinkyUp) return "Х";
+            if (indexUp && middleUp && ringUp && pinkyUp) {
+                if (mode === "KJR" && thumbExtended) return " ЗДРАВЕЙ ";
+                return thumbExtended ? "Ш" : "В";
+            }
+            if (!indexUp && !middleUp && !ringUp && !pinkyUp) {
+                if (mode === "KJR") return " ДА ";
+                if (thumbTip.y < indexPip.y - 0.04 && thumbExtended) return "Ъ";
+                return "А";
+            }
+            return "";
+        }
+
+        function notBool(v) { return !v; }
+
+        async function startBrowserRecognition() {
+            if (browserRecognitionActive) return;
+            browserRecognitionActive = true;
+
+            const mainImg = document.getElementById('main-python-feed');
+            const pracImg = document.getElementById('practice-python-feed');
+            const mainCanvas = document.getElementById('main-browser-canvas');
+            const pracCanvas = document.getElementById('practice-browser-canvas');
+            const videoEl = document.getElementById('hidden-webcam');
+
+            mainImg.style.display = 'none';
+            pracImg.style.display = 'none';
+            mainCanvas.style.display = 'block';
+            pracCanvas.style.display = 'block';
+
+            const badge = document.getElementById('cam-source-badge');
+            if (badge) badge.innerText = 'Източник: Браузър AI камера (на живо)';
+
+            if (typeof Hands === 'undefined') {
+                // Ако няма интернет за CDN на MediaPipe, пускаме директно видео
+                const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+                videoEl.srcObject = stream;
+                const drawLoop = () => {
+                    [mainCanvas, pracCanvas].forEach(c => {
+                        const ctx = c.getContext('2d');
+                        ctx.save();
+                        ctx.scale(-1, 1);
+                        ctx.drawImage(videoEl, -c.width, 0, c.width, c.height);
+                        ctx.restore();
+                    });
+                    requestAnimationFrame(drawLoop);
+                };
+                drawLoop();
+                return;
+            }
+
+            const mpHands = new Hands({
+                locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+            });
+            mpHands.setOptions({
+                maxNumHands: 1,
+                modelComplexity: 1,
+                minDetectionConfidence: 0.6,
+                minTrackingConfidence: 0.6
+            });
+
+            mpHands.onResults((results) => {
+                let detectedNow = "";
+                if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+                    detectedNow = recognizeLandmarksJS(results.multiHandLandmarks[0], currentLangMode);
+                }
+
+                const now = performance.now();
+                let progress = 0;
+
+                if (detectedNow !== "") {
+                    if (detectedNow === jsLastLetter) {
+                        const elapsed = now - jsLetterStartTime;
+                        progress = Math.min(elapsed / 1000, 1);
+                        if (elapsed >= 1000) {
+                            localSentence += detectedNow;
+                            document.getElementById('sentence-text').innerText = localSentence;
+                            jsLetterStartTime = now + 850;
+                            progress = 1;
+                        }
+                    } else {
+                        jsLastLetter = detectedNow;
+                        jsLetterStartTime = now;
+                    }
+                } else {
+                    jsLastLetter = "";
+                    jsLetterStartTime = now;
+                }
+
+                updateDetectionBadges(detectedNow);
+
+                [mainCanvas, pracCanvas].forEach(canvas => {
+                    const ctx = canvas.getContext('2d');
+                    ctx.save();
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    // Огледално видео
+                    ctx.translate(canvas.width, 0);
+                    ctx.scale(-1, 1);
+                    ctx.drawImage(results.image, 0, 0, canvas.width, canvas.height);
+
+                    if (results.multiHandLandmarks) {
+                        for (const landmarks of results.multiHandLandmarks) {
+                            drawConnectors(ctx, landmarks, HAND_CONNECTIONS, { color: '#f1f5f9', lineWidth: 2 });
+                            drawLandmarks(ctx, landmarks, { color: '#38bdf8', lineWidth: 1, radius: 4 });
+                        }
+                    }
+                    ctx.restore();
+
+                    // Надпис и зелена лента за напредък
+                    ctx.fillStyle = 'rgba(14, 34, 64, 0.88)';
+                    ctx.fillRect(14, 14, 330, 74);
+                    ctx.strokeStyle = '#38bdf8';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(14, 14, 330, 74);
+
+                    ctx.fillStyle = '#38bdf8';
+                    ctx.font = 'bold 22px Segoe UI, sans-serif';
+                    ctx.fillText(detectedNow ? `Знак: ${detectedNow.trim()}` : 'Покажи знак с ръка', 26, 46);
+
+                    ctx.fillStyle = '#071326';
+                    ctx.fillRect(26, 58, 304, 16);
+                    if (progress > 0) {
+                        ctx.fillStyle = '#22c55e';
+                        ctx.fillRect(26, 58, 304 * progress, 16);
+                    }
+                });
+            });
+
+            const camera = new Camera(videoEl, {
+                onFrame: async () => {
+                    await mpHands.send({ image: videoEl });
+                },
+                width: 640,
+                height: 480
+            });
+            camera.start();
+        }
+
+        // Проверка от Python сървъра, когато той е активен
+        setInterval(() => {
+            if (browserRecognitionActive) return;
+            fetch('/get_sentence')
+                .then(res => res.json())
+                .then(data => {
+                    localSentence = data.sentence;
+                    document.getElementById('sentence-text').innerText = data.sentence;
+                    updateDetectionBadges(data.current_letter);
+                })
+                .catch(() => {});
+        }, 350);
+
+        renderAlphabet('BGE');
+    </script>
+</body>
+</html>
