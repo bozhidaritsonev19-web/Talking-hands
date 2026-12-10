@@ -915,6 +915,8 @@
             pracCanvas.style.display = 'block';
 
             const badge = document.getElementById('cam-source-badge');
+            if (badge) badge.innerText = 'Източник: Браузър AI камера (на живо)';
+
             
             if (typeof Hands === 'undefined') {
                 // Ако няма интернет за CDN на MediaPipe, пускаме директно видео
